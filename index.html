@@ -19,7 +19,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,Arial,sans-serif}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
 header h1{font-size:20px;margin:0;font-weight:800}
-#count{color:var(--mute);font-size:14px}
+#count{color:var(--mute);font-size:14px}header h1{white-space:nowrap}
 main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;padding:18px;max-width:1300px;margin:0 auto}
 .stage{position:relative;height:min(82vh,900px);aspect-ratio:9/16;background:#000;border-radius:18px;overflow:hidden;margin:0 auto}
 .stage canvas,.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
@@ -29,8 +29,13 @@ main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;pa
 .rec.on{border-radius:18px;width:64px;height:64px}
 .nav{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.7);font-size:24px;padding:0}
 .ov.recording .nav{visibility:hidden}
-#timer{position:absolute;top:14px;inset-inline-start:14px;background:rgba(0,0,0,.6);padding:4px 12px;border-radius:20px;font-weight:600;display:none}
-#timer.on{display:block}#timer.long{background:var(--red)}
+/* שעון ההקלטה — שכבה מעל התצוגה בלבד. הוא לא מצויר על הסרטון ולכן לא נכנס אליו */
+#timer{position:absolute;bottom:106px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.62);padding:4px 16px;border-radius:24px;font:800 30px/1.2 Heebo,Arial,sans-serif;display:none;direction:ltr;white-space:nowrap}
+#timer small{font-size:15px;font-weight:600;opacity:.8;margin-inline-start:8px}
+#timer.on{display:block}#timer.near{background:#c98a00}#timer.long{background:var(--red)}
+#tbar{position:absolute;left:0;right:0;bottom:0;height:7px;background:rgba(255,255,255,.18);display:none}
+#tbar.on{display:block}#tbar i{display:block;height:100%;width:0;background:var(--ok)}
+#tbar.near i{background:#f0b400}#tbar.long i{background:var(--red)}
 #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#0b0f1a}
 #start p{color:var(--mute);margin:0}
 button{font:600 16px Heebo,Arial,sans-serif;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
@@ -65,7 +70,8 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
     <div class="stage" id="stage">
       <canvas id="cv" aria-label="תצוגה מקדימה של הסרטון"></canvas>
       <video id="pv" playsinline controls hidden></video>
-      <div id="timer">0:00</div>
+      <div id="timer" aria-live="off">0:00</div>
+      <div id="tbar"><i></i></div>
       <div id="start">
         <strong style="font-size:20px">מוכן להקליט?</strong>
         <p>הדפדפן יבקש רשות למצלמה ולמיקרופון.</p>
@@ -108,7 +114,9 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
         <label class="sel">מצלמה<select id="camSel"></select></label>
         <label class="sel">מיקרופון<select id="micSel"></select></label>
         <button id="mirBtn" aria-pressed="true">תמונת מראה: פועל</button>
+        <label class="sel">אורך יעד לתשובה<select id="tgtSel"><option value="30">30 שניות</option><option value="45">45 שניות</option><option value="60">דקה</option><option value="90">דקה וחצי</option><option value="120">2 דקות</option></select></label>
       </div>
+      <p class="small" style="margin:10px 0 0">בזמן הקלטה מופיע שעון מעל כפתור ההקלטה, ופס התקדמות בתחתית: ירוק, צהוב כשמתקרבים ליעד, אדום כשעוברים אותו. <b>השעון לא נכנס לסרטון.</b></p>
       <p class="small" style="margin:10px 0 0">קיצורים במחשב: רווח — הקלטה/עצירה · חצים — שאלה הבאה/קודמת.</p>
     </div>
   </section>
@@ -225,7 +233,13 @@ function draw(){
   }
   if(state!=='off')drawCard();
   if(state==='cd'){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H);ctx.font='800 360px Heebo, Arial';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillText(String(count),W/2,H*.58)}
-  if(state==='rec'){const s=Math.floor((performance.now()-t0)/1000);$('timer').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;$('timer').classList.toggle('long',s>=60)}
+  if(state==='rec'){
+    const el=(performance.now()-t0)/1000,s=Math.floor(el),tg=target(),fmt=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
+    const near=el>=tg*.75&&el<tg,long=el>=tg;
+    $('timer').innerHTML=`${fmt(s)}<small>/ ${fmt(tg)}</small>`;
+    for(const id of ['timer','tbar']){$(id).classList.toggle('near',near);$(id).classList.toggle('long',long)}
+    $('tbar').firstChild.style.width=Math.min(100,el/tg*100)+'%';
+  }
 }
 /* הציור רץ בקצב קבוע ולא רק כשהמסך מתרענן, כדי שהסרטון לא ייעצר */
 setInterval(draw,1000/30);
@@ -258,6 +272,9 @@ async function fillDevices(){
 $('camBtn').onclick=()=>startCam();
 $('camSel').onchange=()=>state==='live'&&startCam($('camSel').value,$('micSel').value);
 $('micSel').onchange=()=>state==='live'&&startCam($('camSel').value,$('micSel').value);
+const target=()=>+$('tgtSel').value||60;
+$('tgtSel').value=store.target||'60';
+$('tgtSel').onchange=()=>{store.target=$('tgtSel').value;save()};
 $('mirBtn').onclick=()=>{mirror=!mirror;$('mirBtn').setAttribute('aria-pressed',mirror);$('mirBtn').textContent='תמונת מראה: '+(mirror?'פועל':'כבוי')};
 
 /* ---------- הקלטה ---------- */
@@ -276,11 +293,11 @@ function begin(){
   chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   rec.onstop=()=>{out.getVideoTracks().forEach(t=>t.stop());finish(rec.mimeType||mime||'video/webm')};
   rec.start(1000);t0=performance.now();state='rec';
-  $('recBtn').disabled=false;$('recBtn').classList.add('on');$('recBtn').setAttribute('aria-label','עצור הקלטה');$('timer').classList.add('on');
+  $('recBtn').disabled=false;$('recBtn').classList.add('on');$('recBtn').setAttribute('aria-label','עצור הקלטה');$('timer').classList.add('on');$('tbar').classList.add('on');
 }
 function finish(type){
   blob=new Blob(chunks,{type});if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(blob);
-  state='review';$('recBtn').classList.remove('on');$('timer').classList.remove('on','long');
+  state='review';$('recBtn').classList.remove('on');$('timer').classList.remove('on','near','long');$('tbar').classList.remove('on','near','long');
   $('pv').src=blobUrl;$('pv').hidden=false;cv.hidden=true;$('ovLive').hidden=true;$('ovReview').hidden=false;
   const f=new File([blob],fname(),{type});const canSh=!!(navigator.canShare&&navigator.canShare({files:[f]}));
   $('shareBtn').hidden=!canSh;$('shareBtn').className=canSh?'okb':'';$('saveBtn').className=canSh?'':'okb';
