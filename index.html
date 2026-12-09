@@ -19,7 +19,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,Arial,sans-serif}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
 header h1{font-size:20px;margin:0;font-weight:800}
-#count{color:var(--mute);font-size:14px}header h1{white-space:nowrap}
+#count{color:var(--mute);font-size:13px;text-align:end}header h1{white-space:nowrap;flex:none}header{flex-wrap:wrap}
 main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;padding:18px;max-width:1300px;margin:0 auto}
 .stage{position:relative;height:min(82vh,900px);aspect-ratio:9/16;background:#000;border-radius:18px;overflow:hidden;margin:0 auto}
 .stage canvas,.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
@@ -29,6 +29,8 @@ main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;pa
 .rec.on{border-radius:18px;width:64px;height:64px}
 .nav{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.7);font-size:24px;padding:0}
 .ov.recording .nav{visibility:hidden}
+.flip{position:absolute;top:-74px;inset-inline-end:14px;font-size:22px}
+#kalevBtn{background:#5a2fd6;border-color:#5a2fd6}#kalevBtn.sent{background:#2a2350;border-color:#5a2fd6}
 /* שעון ההקלטה — שכבה מעל התצוגה בלבד. הוא לא מצויר על הסרטון ולכן לא נכנס אליו */
 #timer{position:absolute;bottom:106px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.62);padding:4px 16px;border-radius:24px;font:800 30px/1.2 Heebo,Arial,sans-serif;display:none;direction:ltr;white-space:nowrap}
 #timer small{font-size:15px;font-weight:600;opacity:.8;margin-inline-start:8px}
@@ -81,10 +83,12 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
         <button class="nav" id="sPrev" aria-label="השאלה הקודמת">→</button>
         <button class="rec" id="recBtn" aria-label="התחל הקלטה"></button>
         <button class="nav" id="sNext" aria-label="השאלה הבאה">←</button>
+        <button class="nav flip" id="flipBtn" aria-label="החלף מצלמה קדמית / אחורית">⇄</button>
       </div>
       <div class="ov" id="ovReview" hidden>
         <button class="okb" id="saveBtn">שמור סרטון</button>
         <button id="shareBtn" hidden>שמור לתמונות</button>
+        <button id="kalevBtn">אשר לכָּלֵב</button>
         <button id="againBtn">צלם שוב</button>
       </div>
     </div>
@@ -157,6 +161,7 @@ cam.style.cssText='position:fixed;top:0;left:0;width:2px;height:2px;opacity:0;po
 let wake=null;const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)keepAwake()});
 let stream=null,rec=null,chunks=[],state='off',idx=0,mirror=true,blob=null,blobUrl='',t0=0,count=0,filter='הכל';
+let facing='user',aRec=null,aChunks=[],aBlob=null,aDone=Promise.resolve(),recQ=null;
 let store={done:{},edits:{}};
 try{Object.assign(store,JSON.parse(localStorage.getItem('qrec-v1')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('qrec-v1',JSON.stringify(store))}catch(e){}};
@@ -186,7 +191,8 @@ function select(i){
   if(state==='rec'||state==='cd')return;
   if(!QUESTIONS.length)return;
   idx=(i+QUESTIONS.length)%QUESTIONS.length;const q=cur();
-  $('qnum').textContent=`שאלה ${idx+1} מתוך ${QUESTIONS.length}`;
+  const kc=(store.kalev||{})[q.id];
+  $('qnum').textContent=`שאלה ${idx+1} מתוך ${QUESTIONS.length}`+(kc?` · נשלחה לכָּלֵב ${kc===1?'פעם אחת':kc+' פעמים'}`:'');
   $('qtype').textContent=q.type;$('qwarn').hidden=!q.rewrite;
   $('origBox').hidden=!q.orig;$('origText').textContent=q.orig||'';
   $('qtext').value=textOf(q);updWc();renderList();
@@ -251,7 +257,7 @@ async function startCam(camId,micId){
   try{
     if(stream)stream.getTracks().forEach(t=>t.stop());
     stream=await navigator.mediaDevices.getUserMedia({
-      video:camId?{deviceId:{exact:camId},width:{ideal:1920},height:{ideal:1080}}:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}},
+      video:camId?{deviceId:{exact:camId},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},
       audio:micId?{deviceId:{exact:micId},echoCancellation:true,noiseSuppression:true}:{echoCancellation:true,noiseSuppression:true}});
     cam.srcObject=stream;await cam.play().catch(()=>{});
     $('start').hidden=true;$('ovLive').hidden=false;state='live';msg('');fillDevices();keepAwake();
@@ -275,7 +281,19 @@ $('micSel').onchange=()=>state==='live'&&startCam($('camSel').value,$('micSel').
 const target=()=>+$('tgtSel').value||60;
 $('tgtSel').value=store.target||'60';
 $('tgtSel').onchange=()=>{store.target=$('tgtSel').value;save()};
-$('mirBtn').onclick=()=>{mirror=!mirror;$('mirBtn').setAttribute('aria-pressed',mirror);$('mirBtn').textContent='תמונת מראה: '+(mirror?'פועל':'כבוי')};
+const setMirror=v=>{mirror=v;$('mirBtn').setAttribute('aria-pressed',mirror);$('mirBtn').textContent='תמונת מראה: '+(mirror?'פועל':'כבוי')};
+$('mirBtn').onclick=()=>setMirror(!mirror);
+/* החלפת מצלמה: קדמית (ברירת מחדל) ↔ אחורית — למצב שבו מישהו אחר מחזיק ומצלם.
+   באחורית אין תמונת מראה, כדי שהתמונה תיראה כמו במציאות. */
+$('flipBtn').onclick=async()=>{
+  if(state!=='live')return;
+  const prev=facing;facing=facing==='user'?'environment':'user';
+  await startCam();
+  const got=stream?.getVideoTracks()[0]?.getSettings().facingMode;
+  if(got&&got!==facing){msg('במכשיר הזה יש רק מצלמה אחת.');facing=prev}
+  setMirror(facing==='user');
+  if(state==='live'&&facing==='environment')msg('מצלמה אחורית: המחזיק רואה את השאלה על המסך ויכול להקריא אותה.');
+};
 
 /* ---------- הקלטה ---------- */
 const MIMES=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -291,8 +309,17 @@ function begin(){
   const mime=MIMES.find(m=>MediaRecorder.isTypeSupported(m))||'';
   rec=new MediaRecorder(out,mime?{mimeType:mime,videoBitsPerSecond:8e6,audioBitsPerSecond:160000}:{});
   chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  rec.onstop=()=>{out.getVideoTracks().forEach(t=>t.stop());finish(rec.mimeType||mime||'video/webm')};
-  rec.start(1000);t0=performance.now();state='rec';
+  /* במקביל: הקלטת קול בלבד — זה מה שנשלח לכָּלֵב (קטן, ומספיק לתמלול) */
+  aBlob=null;aChunks=[];aRec=null;aDone=Promise.resolve();
+  try{
+    const am=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+    aRec=new MediaRecorder(new MediaStream(stream.getAudioTracks()),am?{mimeType:am,audioBitsPerSecond:96000}:{});
+    aRec.ondataavailable=e=>e.data.size&&aChunks.push(e.data);
+    aDone=new Promise(res=>{aRec.onstop=()=>{if(aChunks.length)aBlob=new Blob(aChunks,{type:aRec.mimeType||am||'audio/webm'});res()};aRec.onerror=()=>res()});
+  }catch(e){aRec=null}
+  recQ={id:cur().id,text:$('qtext').value.trim(),n:idx+1};
+  rec.onstop=async()=>{out.getVideoTracks().forEach(t=>t.stop());if(aRec&&aRec.state!=='inactive')aRec.stop();await Promise.race([aDone,new Promise(r=>setTimeout(r,3000))]);finish(rec.mimeType||mime||'video/webm')};
+  rec.start(1000);try{aRec?.start(1000)}catch(e){aRec=null}t0=performance.now();state='rec';
   $('recBtn').disabled=false;$('recBtn').classList.add('on');$('recBtn').setAttribute('aria-label','עצור הקלטה');$('timer').classList.add('on');$('tbar').classList.add('on');
 }
 function finish(type){
@@ -302,7 +329,8 @@ function finish(type){
   const f=new File([blob],fname(),{type});const canSh=!!(navigator.canShare&&navigator.canShare({files:[f]}));
   $('shareBtn').hidden=!canSh;$('shareBtn').className=canSh?'okb':'';$('saveBtn').className=canSh?'':'okb';
   $('saveBtn').textContent=canSh?'שמור לקבצים':'שמור סרטון';
-  msg('בדוק את הסרטון. אם הוא טוב, לחץ "שמור סרטון".');
+  $('kalevBtn').className='';$('kalevBtn').textContent='אשר לכָּלֵב';
+  msg('בדוק את הסרטון. אם הוא טוב, שמור אותו. "אשר לכָּלֵב" שולח את התשובה למאגר.');
 }
 function fname(){const d=new Date(),p=n=>String(n).padStart(2,'0');
   const ext=(blob?.type||'').includes('mp4')?'mp4':'webm';
@@ -310,6 +338,31 @@ function fname(){const d=new Date(),p=n=>String(n).padStart(2,'0');
 function markDone(){store.done[cur().id]=true;save();renderList()}
 $('saveBtn').onclick=()=>{const a=document.createElement('a');a.href=blobUrl;a.download=fname();document.body.append(a);a.click();a.remove();markDone();msg(`נשמר בתיקיית ההורדות בשם ${fname()}`)};
 $('shareBtn').onclick=async()=>{try{await navigator.share({files:[new File([blob],fname(),{type:blob.type})]});markDone();msg('נשלח.')}catch(e){if(e.name!=='AbortError')msg('השיתוף לא הצליח. השתמש ב"שמור סרטון".')}};
+/* ---------- אישור לכָּלֵב ----------
+   שם הקובץ נושא את קוד השאלה, כדי שכָּלֵב ידע לאיזו שאלה התשובה שייכת
+   (מיפוי קוד ← שאלה: apps/question-recorder/question-map.json בריפו). */
+function fnv(s){let h=0x811c9dc5;for(const b of new TextEncoder().encode(s)){h^=b;h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')}
+const qcode=id=>/^K-\d+$/.test(id)?id:'S'+fnv(String(id).replace(/^sub:/,''));
+function kalevFile(){
+  const src=aBlob||blob,t=src.type||'',ext=t.includes('mp4')?(aBlob?'m4a':'mp4'):'webm';
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const name=`kalev_${qcode(recQ.id)}_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${ext}`;
+  return new File([src],name,{type:t||'application/octet-stream'});
+}
+$('kalevBtn').onclick=async()=>{
+  if(!recQ||!(aBlob||blob))return;
+  const f=kalevFile();
+  const sent=()=>{store.kalev||={};store.kalev[recQ.id]=(store.kalev[recQ.id]||0)+1;save();$('kalevBtn').className='sent';$('kalevBtn').textContent='✓ נשלח לכָּלֵב';
+    if(cur().id===recQ.id){const kc=store.kalev[recQ.id];$('qnum').textContent=`שאלה ${idx+1} מתוך ${QUESTIONS.length} · נשלחה לכָּלֵב ${kc===1?'פעם אחת':kc+' פעמים'}`}};
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    msg('בתפריט שנפתח: Drive ← חשבון meuchaslawyers ← התיקייה "כלב - תשובות מצלמה" ← העלאה.');
+    try{await navigator.share({files:[f],title:'תשובה לכָּלֵב'});sent();msg('נשלח. כָּלֵב יאסוף בבדיקה היומית ויציג לך את התמלול לאישור.')}
+    catch(e){if(e.name!=='AbortError')msg('השליחה לא הצליחה. נסה שוב.');else msg('השליחה בוטלה. כָּלֵב לא קיבל את התשובה.')}
+  }else{
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();
+    sent();msg(`נשמר בהורדות בשם ${f.name}. גרור אותו לתיקייה "כלב - תשובות מצלמה" בדרייב.`);
+  }
+};
 function backToLive(){$('pv').pause();$('pv').hidden=true;cv.hidden=false;$('ovReview').hidden=true;$('ovLive').hidden=false;state='live';$('recBtn').setAttribute('aria-label','התחל הקלטה');msg('')}
 $('againBtn').onclick=backToLive;
 $('recBtn').onclick=toggleRec;
