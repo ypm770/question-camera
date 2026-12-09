@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="מצלמת שאלות">
 <meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>מצלמת שאלות</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -305,6 +306,15 @@ window.addEventListener('beforeunload',e=>{if(state==='rec'||state==='review'){e
   if(!QUESTIONS.length){
     msg('טוען שאלות…');
     const r=await loadPhoneQuestions();
+    if(r==='nokey'||r==='badkey'){
+      /* אם האייקון במסך הבית נפתח בלי הקישור האישי — מדביקים אותו פעם אחת וזהו */
+      const box=document.createElement('div');box.style.cssText='display:flex;flex-direction:column;gap:8px;width:100%';
+      const inp=document.createElement('input');inp.type='url';inp.placeholder='הדבק כאן את הקישור האישי';inp.dir='ltr';
+      inp.style.cssText='font:16px Heebo,Arial;min-height:44px;border-radius:10px;border:1px solid #26304d;background:#0d1220;color:#eef1f8;padding:6px 10px';
+      const ok=document.createElement('button');ok.textContent='שמור קישור';
+      ok.onclick=()=>{const m=inp.value.match(/k=([A-Za-z0-9_-]{20,})/);if(!m){msg('זה לא הקישור האישי. העתק אותו שוב מהשיחה עם אֱלִיעֶזֶר.');return}lsSet('qrec-key',m[1]);location.reload()};
+      box.append(inp,ok);$('start').append(box);
+    }
     msg({nokey:'אין כאן שאלות. פתח את הדף מהקישור האישי שלך.',nofile:'לא הצלחתי לטעון את השאלות. בדוק חיבור לאינטרנט ונסה שוב.',badkey:'הקישור לא מתאים לקובץ השאלות. פתח את הקישור האישי העדכני.',ok:''}[r]);
   }
   renderChips();
