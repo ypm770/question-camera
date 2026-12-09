@@ -35,6 +35,8 @@ main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;pa
 #timer{position:absolute;bottom:106px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.62);padding:4px 16px;border-radius:24px;font:800 30px/1.2 Heebo,Arial,sans-serif;display:none;direction:ltr;white-space:nowrap}
 #timer small{font-size:15px;font-weight:600;opacity:.8;margin-inline-start:8px}
 #timer.on{display:block}#timer.near{background:#c98a00}#timer.long{background:var(--red)}
+/* הספירה לאחור — גם היא שכבה מעל התצוגה בלבד, לא מצוירת על הסרטון */
+#cdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);font:800 min(38vw,160px)/1 Heebo,Arial,sans-serif;color:#fff;pointer-events:none}
 #tbar{position:absolute;left:0;right:0;bottom:0;height:7px;background:rgba(255,255,255,.18);display:none}
 #tbar.on{display:block}#tbar i{display:block;height:100%;width:0;background:var(--ok)}
 #tbar.near i{background:#f0b400}#tbar.long i{background:var(--red)}
@@ -74,6 +76,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
       <video id="pv" playsinline controls hidden></video>
       <div id="timer" aria-live="off">0:00</div>
       <div id="tbar"><i></i></div>
+      <div id="cdown" hidden></div>
       <div id="start">
         <strong style="font-size:20px">מוכן להקליט?</strong>
         <p>הדפדפן יבקש רשות למצלמה ולמיקרופון.</p>
@@ -238,7 +241,6 @@ function draw(){
     ctx.save();if(mirror){ctx.translate(W,0);ctx.scale(-1,1)}ctx.drawImage(cam,(W-dw)/2,(H-dh)/2,dw,dh);ctx.restore();
   }
   if(state!=='off')drawCard();
-  if(state==='cd'){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H);ctx.font='800 360px Heebo, Arial';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillText(String(count),W/2,H*.58)}
   if(state==='rec'){
     const el=(performance.now()-t0)/1000,s=Math.floor(el),tg=target(),fmt=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
     const near=el>=tg*.75&&el<tg,long=el>=tg;
@@ -301,7 +303,10 @@ function toggleRec(){if(state==='live')countdown();else if(state==='rec')rec.sto
 function countdown(){
   if(!$('qtext').value.trim()){msg('אין שאלה להקלטה.');return}
   state='cd';count=3;$('recBtn').disabled=true;
-  const iv=setInterval(()=>{count--;if(count===0){clearInterval(iv);begin()}},800);
+  $('cdown').textContent='3';$('cdown').hidden=false;
+  const iv=setInterval(()=>{count--;
+    if(count>0){$('cdown').textContent=String(count);return}
+    clearInterval(iv);$('cdown').hidden=true;begin();},800);
 }
 function begin(){
   if(!window.MediaRecorder){msg('הדפדפן הזה לא יודע להקליט וידאו. נסה Chrome.');state='live';$('recBtn').disabled=false;return}
