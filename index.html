@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מצלמת שאלות">
+<meta name="robots" content="noindex, nofollow">
+<title>מצלמת שאלות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* מצלמת שאלות — יעקב עונה מול המצלמה, השאלה צרובה למעלה בסרטון.
+   הסרטון יוצא אנכי 1080x1920. החלק התחתון נשאר פנוי לכתוביות של אַהֲרֹן. */
+:root{--bg:#0d1220;--panel:#161d31;--line:#26304d;--ink:#eef1f8;--mute:#9aa6c4;--blue:#2347d6;--red:#e5383b;--ok:#2fb37a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;font-weight:800}
+#count{color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;padding:18px;max-width:1300px;margin:0 auto}
+.stage{position:relative;height:min(82vh,900px);aspect-ratio:9/16;background:#000;border-radius:18px;overflow:hidden;margin:0 auto}
+.stage canvas,.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.ov{position:absolute;inset-inline:0;bottom:18px;display:flex;justify-content:center;gap:12px;align-items:center}
+#ovReview{bottom:auto;top:50%;flex-direction:column}
+.rec{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:var(--red);cursor:pointer}
+.rec.on{border-radius:18px;width:64px;height:64px}
+.nav{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.7);font-size:24px;padding:0}
+.ov.recording .nav{visibility:hidden}
+#timer{position:absolute;top:14px;inset-inline-start:14px;background:rgba(0,0,0,.6);padding:4px 12px;border-radius:20px;font-weight:600;display:none}
+#timer.on{display:block}#timer.long{background:var(--red)}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#0b0f1a}
+#start p{color:var(--mute);margin:0}
+button{font:600 16px Heebo,Arial,sans-serif;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #7e9bff;outline-offset:2px}
+button.pri{background:var(--blue);border-color:var(--blue)}
+button.okb{background:var(--ok);border-color:var(--ok);color:#06160e}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+.tag{background:#22305a;color:#cfdaff;padding:2px 10px;border-radius:20px}
+.tag.warn{background:#5a3a12;color:#ffd79a}
+textarea{width:100%;min-height:120px;font:600 18px/1.45 Heebo,Arial,sans-serif;background:#0d1220;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:38px;padding:4px 12px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue)}
+#list{max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#list button{text-align:start;font-weight:400;font-size:14px;line-height:1.4;display:flex;gap:8px}
+#list button.cur{border-color:#7e9bff;background:#1d2747}
+#list .d{color:var(--ok);flex:none;width:1.2em}
+.small{color:var(--mute);font-size:13px}
+label.sel{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:4px 8px}
+#msg{min-height:1.4em;color:#ffd79a;font-size:14px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:10px}.stage{height:auto;width:min(100%,calc(78vh*9/16))}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>מצלמת שאלות</h1><span id="count"></span></header>
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="תצוגה מקדימה של הסרטון"></canvas>
+      <video id="pv" playsinline controls hidden></video>
+      <div id="timer">0:00</div>
+      <div id="start">
+        <strong style="font-size:20px">מוכן להקליט?</strong>
+        <p>הדפדפן יבקש רשות למצלמה ולמיקרופון.</p>
+        <button class="pri" id="camBtn">הפעל מצלמה</button>
+      </div>
+      <div class="ov" id="ovLive" hidden>
+        <button class="nav" id="sPrev" aria-label="השאלה הקודמת">→</button>
+        <button class="rec" id="recBtn" aria-label="התחל הקלטה"></button>
+        <button class="nav" id="sNext" aria-label="השאלה הבאה">←</button>
+      </div>
+      <div class="ov" id="ovReview" hidden>
+        <button class="okb" id="saveBtn">שמור סרטון</button>
+        <button id="shareBtn" hidden>שמור לתמונות</button>
+        <button id="againBtn">צלם שוב</button>
+      </div>
+    </div>
+    <p id="msg" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <div class="card">
+      <div class="meta"><span id="qnum"></span><span class="tag" id="qtype"></span><span class="tag warn" id="qwarn" hidden>ארוכה או תלויה בהקשר — כדאי לקצר</span></div>
+      <details id="origBox" hidden style="margin-top:8px"><summary class="small" style="cursor:pointer">השאלה המקורית מכָּלֵב (רקע לתשובה שלך, לא מופיעה בסרטון)</summary><p class="small" id="origText" style="margin:6px 0 0"></p></details>
+      <p class="small" style="margin:8px 0 6px">זה הטקסט שיופיע בסרטון. אפשר לערוך אותו, והעריכה נשמרת.</p>
+      <textarea id="qtext" dir="rtl"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="prevBtn">→ הקודמת</button>
+        <button id="nextBtn">הבאה ←</button>
+        <button id="rndBtn">שאלה אקראית</button>
+        <button id="resetBtn">חזרה לנוסח המקורי</button>
+      </div>
+      <p class="small" id="wc" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card">
+      <div class="row chips" id="chips"></div>
+      <div id="list" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <label class="sel">מצלמה<select id="camSel"></select></label>
+        <label class="sel">מיקרופון<select id="micSel"></select></label>
+        <button id="mirBtn" aria-pressed="true">תמונת מראה: פועל</button>
+      </div>
+      <p class="small" style="margin:10px 0 0">קיצורים במחשב: רווח — הקלטה/עצירה · חצים — שאלה הבאה/קודמת.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+let QUESTIONS = /*__QUESTIONS__*/[];
+let UPDATED='';
+const $=id=>document.getElementById(id);
+/* גרסת הטלפון: הדף הציבורי ריק משאלות. השאלות יושבות ליד הדף בקובץ מוצפן (questions.enc.json),
+   והמפתח נמצא רק בקישור האישי (אחרי #k=) — החלק הזה של קישור לא נשלח לשרת.
+   הקישור קבוע; כשמתווספות שאלות מתעדכן רק הקובץ המוצפן. */
+const b64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+async function decryptQ(enc,key){
+  const k=await crypto.subtle.importKey('raw',b64u(key),'AES-GCM',false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64u(enc.iv)},k,b64u(enc.data));
+  const p=JSON.parse(new TextDecoder().decode(plain));if(p.d)UPDATED=p.d;
+  return (Array.isArray(p)?p:p.q).map(x=>({id:x.i,text:x.t,type:x.y,orig:'',rewrite:false}));
+}
+async function loadPhoneQuestions(){
+  const m=location.hash.match(/k=([A-Za-z0-9_-]{20,})/);
+  if(m)lsSet('qrec-key',m[1]);
+  const key=m?m[1]:lsGet('qrec-key');
+  if(!key)return 'nokey';
+  let enc=null;
+  try{const r=await fetch('questions.enc.json',{cache:'no-store'});if(r.ok){enc=await r.json();lsSet('qrec-enc',JSON.stringify(enc))}}catch(e){}
+  if(!enc){try{enc=JSON.parse(lsGet('qrec-enc')||'null')}catch(e){}}
+  if(!enc)return 'nofile';
+  try{QUESTIONS=await decryptQ(enc,key);return 'ok'}catch(e){return 'badkey'}
+}
+const cv=$('cv'),ctx=cv.getContext('2d'),W=1080,H=1920;cv.width=W;cv.height=H;
+const cam=document.createElement('video');cam.muted=true;cam.playsInline=true;cam.autoplay=true;
+cam.setAttribute('playsinline','');cam.setAttribute('muted','');
+/* באייפון וידאו שלא נמצא בדף מפסיק להתעדכן — לכן הוא בדף, שקוף וזעיר */
+cam.style.cssText='position:fixed;top:0;left:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.append(cam);
+let wake=null;const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)keepAwake()});
+let stream=null,rec=null,chunks=[],state='off',idx=0,mirror=true,blob=null,blobUrl='',t0=0,count=0,filter='הכל';
+let store={done:{},edits:{}};
+try{Object.assign(store,JSON.parse(localStorage.getItem('qrec-v1')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('qrec-v1',JSON.stringify(store))}catch(e){}};
+const msg=t=>$('msg').textContent=t||'';
+
+/* ---------- שאלות ---------- */
+const FILTERS=['הכל','שאלות משנה','משפטי','תהליכי','מוסרי','לא צולמו'];
+const shown=()=>QUESTIONS.filter(q=>filter==='הכל'||(filter==='לא צולמו'?!store.done[q.id]:q.type===filter));
+const cur=()=>QUESTIONS[idx];
+const textOf=q=>store.edits[q.id]??q.text;
+function renderChips(){
+  $('chips').innerHTML='';
+  FILTERS.forEach(f=>{const b=document.createElement('button');b.textContent=f;b.setAttribute('aria-pressed',f===filter);b.onclick=()=>{filter=f;renderChips();renderList()};$('chips').append(b)});
+}
+function renderList(){
+  const L=$('list');L.innerHTML='';
+  const s=shown();
+  if(!s.length){L.textContent='אין שאלות בסינון הזה.';return}
+  s.forEach(q=>{const b=document.createElement('button');if(q===cur())b.className='cur';
+    const d=document.createElement('span');d.className='d';d.textContent=store.done[q.id]?'✓':'';
+    const t=document.createElement('span');t.textContent=textOf(q);b.append(d,t);
+    b.onclick=()=>select(QUESTIONS.indexOf(q));L.append(b)});
+  const n=Object.keys(store.done).filter(k=>QUESTIONS.some(q=>q.id===k)).length;
+  $('count').textContent=`צולמו ${n} מתוך ${QUESTIONS.length}`+(UPDATED?` · השאלות עודכנו ${UPDATED}`:'');
+}
+function select(i){
+  if(state==='rec'||state==='cd')return;
+  if(!QUESTIONS.length)return;
+  idx=(i+QUESTIONS.length)%QUESTIONS.length;const q=cur();
+  $('qnum').textContent=`שאלה ${idx+1} מתוך ${QUESTIONS.length}`;
+  $('qtype').textContent=q.type;$('qwarn').hidden=!q.rewrite;
+  $('origBox').hidden=!q.orig;$('origText').textContent=q.orig||'';
+  $('qtext').value=textOf(q);updWc();renderList();
+  if(state==='review')backToLive();
+}
+function step(d){const s=shown();if(!s.length)return;let p=s.indexOf(cur());select(QUESTIONS.indexOf(s[(p+d+s.length)%s.length]))}
+function updWc(){const n=$('qtext').value.trim().split(/\s+/).filter(Boolean).length;$('wc').textContent=`${n} מילים${n>15?' · ארוכה מדי לקריאה בסרטון. כדאי לקצר לעד 12–15 מילים.':''}`}
+$('qtext').addEventListener('input',()=>{const q=cur();const v=$('qtext').value;if(v===q.text)delete store.edits[q.id];else store.edits[q.id]=v;save();updWc();renderList()});
+$('resetBtn').onclick=()=>{delete store.edits[cur().id];save();select(idx)};
+$('prevBtn').onclick=()=>step(-1);$('nextBtn').onclick=()=>step(1);
+$('rndBtn').onclick=()=>{const s=shown().filter(q=>q!==cur());if(s.length)select(QUESTIONS.indexOf(s[Math.floor(Math.random()*s.length)]))};
+
+/* ---------- ציור הכרטיס ---------- */
+let lay={key:''};
+function wrap(text,size,maxW){
+  ctx.font=`800 ${size}px Heebo, Arial, sans-serif`;
+  const words=text.split(/\s+/).filter(Boolean),lines=[];let line='';
+  for(const w of words){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){lines.push(line);line=w}else line=t}
+  if(line)lines.push(line);return lines;
+}
+function layout(text){
+  if(lay.key===text)return lay;
+  const maxW=W-120-2*56;let size=78,lines;
+  for(;size>=36;size-=2){lines=wrap(text,size,maxW);if(lines.length*size*1.32<=640)break}
+  return lay={key:text,size,lines};
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawCard(){
+  const text=($('qtext').value||'').trim();if(!text)return;
+  const L=layout(text),lh=L.size*1.32,pad=56,x=60,y=230,w=W-120,h=pad*2+L.lines.length*lh-(lh-L.size)*.5;
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=40;ctx.shadowOffsetY=12;
+  rr(x,y,w,h,38);ctx.fillStyle='rgba(255,255,255,.97)';ctx.fill();ctx.restore();
+  rr(x,y,w,h,38);ctx.lineWidth=7;ctx.strokeStyle='#2347d6';ctx.stroke();
+  ctx.beginPath();ctx.arc(x+w-8,y+8,44,0,Math.PI*2);ctx.fillStyle='#2347d6';ctx.fill();
+  ctx.font='800 58px Heebo, Arial, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillText('?',x+w-8,y+12);
+  ctx.font=`800 ${L.size}px Heebo, Arial, sans-serif`;ctx.fillStyle='#0b1f5c';ctx.textAlign='right';ctx.textBaseline='top';ctx.direction='rtl';
+  L.lines.forEach((ln,i)=>ctx.fillText('‏'+ln+'‏',x+w-pad,y+pad+i*lh));
+}
+function draw(){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(cam.readyState>=2&&cam.videoWidth){
+    const vw=cam.videoWidth,vh=cam.videoHeight,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;
+    ctx.save();if(mirror){ctx.translate(W,0);ctx.scale(-1,1)}ctx.drawImage(cam,(W-dw)/2,(H-dh)/2,dw,dh);ctx.restore();
+  }
+  if(state!=='off')drawCard();
+  if(state==='cd'){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H);ctx.font='800 360px Heebo, Arial';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillText(String(count),W/2,H*.58)}
+  if(state==='rec'){const s=Math.floor((performance.now()-t0)/1000);$('timer').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;$('timer').classList.toggle('long',s>=60)}
+}
+/* הציור רץ בקצב קבוע ולא רק כשהמסך מתרענן, כדי שהסרטון לא ייעצר */
+setInterval(draw,1000/30);
+
+/* ---------- מצלמה ---------- */
+async function startCam(camId,micId){
+  if(!window.isSecureContext&&location.protocol!=='file:'){msg('המצלמה עובדת רק מכתובת מאובטחת (https). פתח את הקישור האישי.');return}
+  if(!navigator.mediaDevices?.getUserMedia){msg('הדפדפן הזה לא מאפשר מצלמה. במחשב: Chrome או Edge. באייפון: Safari.');return}
+  try{
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:camId?{deviceId:{exact:camId},width:{ideal:1920},height:{ideal:1080}}:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}},
+      audio:micId?{deviceId:{exact:micId},echoCancellation:true,noiseSuppression:true}:{echoCancellation:true,noiseSuppression:true}});
+    cam.srcObject=stream;await cam.play().catch(()=>{});
+    $('start').hidden=true;$('ovLive').hidden=false;state='live';msg('');fillDevices();keepAwake();
+  }catch(e){msg(e.name==='NotAllowedError'?'לא ניתנה רשות למצלמה. אשר אותה בסמל המנעול שליד שורת הכתובת, ונסה שוב.':'לא הצלחתי להפעיל מצלמה: '+e.message)}
+}
+async function fillDevices(){
+  try{const ds=await navigator.mediaDevices.enumerateDevices();
+    const vt=stream.getVideoTracks()[0]?.getSettings().deviceId,at=stream.getAudioTracks()[0]?.getSettings().deviceId;
+    for(const [sel,kind,curId] of [[$('camSel'),'videoinput',vt],[$('micSel'),'audioinput',at]]){
+      sel.innerHTML='';ds.filter(d=>d.kind===kind).forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||`${kind==='videoinput'?'מצלמה':'מיקרופון'} ${i+1}`;if(d.deviceId===curId)o.selected=true;sel.append(o)})}
+  }catch(e){}
+}
+$('camBtn').onclick=()=>startCam();
+$('camSel').onchange=()=>state==='live'&&startCam($('camSel').value,$('micSel').value);
+$('micSel').onchange=()=>state==='live'&&startCam($('camSel').value,$('micSel').value);
+$('mirBtn').onclick=()=>{mirror=!mirror;$('mirBtn').setAttribute('aria-pressed',mirror);$('mirBtn').textContent='תמונת מראה: '+(mirror?'פועל':'כבוי')};
+
+/* ---------- הקלטה ---------- */
+const MIMES=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+function toggleRec(){if(state==='live')countdown();else if(state==='rec')rec.stop()}
+function countdown(){
+  if(!$('qtext').value.trim()){msg('אין שאלה להקלטה.');return}
+  state='cd';count=3;$('recBtn').disabled=true;
+  const iv=setInterval(()=>{count--;if(count===0){clearInterval(iv);begin()}},800);
+}
+function begin(){
+  if(!window.MediaRecorder){msg('הדפדפן הזה לא יודע להקליט וידאו. נסה Chrome.');state='live';$('recBtn').disabled=false;return}
+  const out=cv.captureStream(30);stream.getAudioTracks().forEach(t=>out.addTrack(t));
+  const mime=MIMES.find(m=>MediaRecorder.isTypeSupported(m))||'';
+  rec=new MediaRecorder(out,mime?{mimeType:mime,videoBitsPerSecond:8e6,audioBitsPerSecond:160000}:{});
+  chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=()=>{out.getVideoTracks().forEach(t=>t.stop());finish(rec.mimeType||mime||'video/webm')};
+  rec.start(1000);t0=performance.now();state='rec';
+  $('recBtn').disabled=false;$('recBtn').classList.add('on');$('recBtn').setAttribute('aria-label','עצור הקלטה');$('timer').classList.add('on');
+}
+function finish(type){
+  blob=new Blob(chunks,{type});if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(blob);
+  state='review';$('recBtn').classList.remove('on');$('timer').classList.remove('on','long');
+  $('pv').src=blobUrl;$('pv').hidden=false;cv.hidden=true;$('ovLive').hidden=true;$('ovReview').hidden=false;
+  const f=new File([blob],fname(),{type});const canSh=!!(navigator.canShare&&navigator.canShare({files:[f]}));
+  $('shareBtn').hidden=!canSh;$('shareBtn').className=canSh?'okb':'';$('saveBtn').className=canSh?'':'okb';
+  $('saveBtn').textContent=canSh?'שמור לקבצים':'שמור סרטון';
+  msg('בדוק את הסרטון. אם הוא טוב, לחץ "שמור סרטון".');
+}
+function fname(){const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const ext=(blob?.type||'').includes('mp4')?'mp4':'webm';
+  return `question-${String(idx+1).padStart(2,'0')}_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.${ext}`}
+function markDone(){store.done[cur().id]=true;save();renderList()}
+$('saveBtn').onclick=()=>{const a=document.createElement('a');a.href=blobUrl;a.download=fname();document.body.append(a);a.click();a.remove();markDone();msg(`נשמר בתיקיית ההורדות בשם ${fname()}`)};
+$('shareBtn').onclick=async()=>{try{await navigator.share({files:[new File([blob],fname(),{type:blob.type})]});markDone();msg('נשלח.')}catch(e){if(e.name!=='AbortError')msg('השיתוף לא הצליח. השתמש ב"שמור סרטון".')}};
+function backToLive(){$('pv').pause();$('pv').hidden=true;cv.hidden=false;$('ovReview').hidden=true;$('ovLive').hidden=false;state='live';$('recBtn').setAttribute('aria-label','התחל הקלטה');msg('')}
+$('againBtn').onclick=backToLive;
+$('recBtn').onclick=toggleRec;
+$('sPrev').onclick=()=>step(-1);$('sNext').onclick=()=>step(1);
+new MutationObserver(()=>$('ovLive').classList.toggle('recording',state==='cd'||state==='rec')).observe($('recBtn'),{attributes:true});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
+  if(e.code==='Space'){e.preventDefault();toggleRec()}else if(e.key==='ArrowLeft')step(1);else if(e.key==='ArrowRight')step(-1)});
+window.addEventListener('beforeunload',e=>{if(state==='rec'||state==='review'){e.preventDefault();e.returnValue=''}});
+
+(async()=>{
+  if(!QUESTIONS.length){
+    msg('טוען שאלות…');
+    const r=await loadPhoneQuestions();
+    msg({nokey:'אין כאן שאלות. פתח את הדף מהקישור האישי שלך.',nofile:'לא הצלחתי לטעון את השאלות. בדוק חיבור לאינטרנט ונסה שוב.',badkey:'הקישור לא מתאים לקובץ השאלות. פתח את הקישור האישי העדכני.',ok:''}[r]);
+  }
+  renderChips();
+  const firstOpen=QUESTIONS.findIndex(q=>!store.done[q.id]);select(firstOpen<0?0:firstOpen);
+})();
+document.fonts?.load('800 60px Heebo').then(()=>{lay.key=''});
+}
+</script>
+</body>
+</html>
