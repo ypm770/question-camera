@@ -240,7 +240,12 @@ async function startCam(camId,micId){
       audio:micId?{deviceId:{exact:micId},echoCancellation:true,noiseSuppression:true}:{echoCancellation:true,noiseSuppression:true}});
     cam.srcObject=stream;await cam.play().catch(()=>{});
     $('start').hidden=true;$('ovLive').hidden=false;state='live';msg('');fillDevices();keepAwake();
-  }catch(e){msg(e.name==='NotAllowedError'?'לא ניתנה רשות למצלמה. אשר אותה בסמל המנעול שליד שורת הכתובת, ונסה שוב.':'לא הצלחתי להפעיל מצלמה: '+e.message)}
+  }catch(e){
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),chrome=/CriOS/.test(navigator.userAgent);
+    msg(e.name!=='NotAllowedError'?'לא הצלחתי להפעיל מצלמה: '+e.message
+      :ios&&chrome?'אין רשות למצלמה. בהגדרות האייפון ← Chrome ← הפעל "מצלמה" ו"מיקרופון". חזור לכאן, רענן ולחץ שוב "הפעל מצלמה" ← "אפשר". או פתח את הקישור ב-Safari.'
+      :ios?'אין רשות למצלמה. לחץ על "aA" בשורת הכתובת ← הגדרות אתר ← מצלמה ומיקרופון ← "אפשר". אם לא עוזר: הגדרות האייפון ← Safari ← מצלמה ← "שאל". רענן ונסה שוב.'
+      :'לא ניתנה רשות למצלמה. אשר אותה בסמל המנעול שליד שורת הכתובת, ונסה שוב.')}
 }
 async function fillDevices(){
   try{const ds=await navigator.mediaDevices.enumerateDevices();
