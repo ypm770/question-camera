@@ -356,7 +356,7 @@ $('kalevBtn').onclick=async()=>{
     if(cur().id===recQ.id){const kc=store.kalev[recQ.id];$('qnum').textContent=`שאלה ${idx+1} מתוך ${QUESTIONS.length} · נשלחה לכָּלֵב ${kc===1?'פעם אחת':kc+' פעמים'}`}};
   if(navigator.canShare&&navigator.canShare({files:[f]})){
     msg('בתפריט שנפתח: Drive ← חשבון meuchaslawyers ← התיקייה "כלב - תשובות מצלמה" ← העלאה.');
-    try{await navigator.share({files:[f],title:'תשובה לכָּלֵב'});sent();msg('נשלח. כָּלֵב יאסוף בבדיקה היומית ויציג לך את התמלול לאישור.')}
+    try{await navigator.share({files:[f]});sent();msg('נשלח. כָּלֵב יאסוף בבדיקה היומית ויציג לך את התמלול לאישור.')}
     catch(e){if(e.name!=='AbortError')msg('השליחה לא הצליחה. נסה שוב.');else msg('השליחה בוטלה. כָּלֵב לא קיבל את התשובה.')}
   }else{
     const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();
