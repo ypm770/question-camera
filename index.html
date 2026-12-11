@@ -121,7 +121,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
         <label class="sel">מצלמה<select id="camSel"></select></label>
         <label class="sel">מיקרופון<select id="micSel"></select></label>
         <button id="mirBtn" aria-pressed="true">תמונת מראה: פועל</button>
-        <label class="sel">השאלה בתחילת הסרטון<select id="typeSel"><option value="1">נכתבת מילה אחרי מילה — רגיל</option><option value="0.7">נכתבת מילה אחרי מילה — מהר</option><option value="1.4">נכתבת מילה אחרי מילה — לאט</option><option value="off">מופיעה מיד במלואה</option></select></label>
+        <label class="sel">השאלה בתחילת הסרטון<select id="typeSel"><option value="1">מוקלדת אות אחרי אות — רגיל</option><option value="0.7">מוקלדת אות אחרי אות — מהר</option><option value="1.4">מוקלדת אות אחרי אות — לאט</option><option value="off">מופיעה מיד במלואה</option></select></label>
         <label class="sel">אורך יעד לתשובה<select id="tgtSel"><option value="30">30 שניות</option><option value="45">45 שניות</option><option value="60">דקה</option><option value="90">דקה וחצי</option><option value="120">2 דקות</option></select></label>
       </div>
       <p class="small" style="margin:10px 0 0">בזמן הקלטה מופיע שעון מעל כפתור ההקלטה, ופס התקדמות בתחתית: ירוק, צהוב כשמתקרבים ליעד, אדום כשעוברים אותו. <b>השעון לא נכנס לסרטון.</b></p>
@@ -135,7 +135,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
 let QUESTIONS = /*__QUESTIONS__*/[];
 /* עדכון אוטומטי: האייפון שומר עותק ישן של הדף. בכל פתיחה בודקים מול version.json באתר,
    ואם יש גרסה חדשה — טוענים אותה פעם אחת (בלי לולאה). */
-const APP_VERSION='20261211-170142';
+const APP_VERSION='20261211-170442';
 (async()=>{
   if(location.protocol==='file:'||APP_VERSION.startsWith('__'))return;
   try{
@@ -248,18 +248,27 @@ function drawCard(){
   ctx.font=`800 ${L.size}px Heebo, Arial, sans-serif`;ctx.fillStyle='#0b1f5c';ctx.textAlign='right';ctx.textBaseline='top';ctx.direction='rtl';
   /* הוק: לפני ההקלטה השאלה מוצגת במלואה. מרגע שההקלטה מתחילה היא נכתבת מילה אחרי מילה.
      הכרטיס עצמו בגודל הסופי מההתחלה, כדי ששום דבר לא יקפוץ. */
-  let left=Infinity;
+  /* אות אחרי אות, כמו הקלדה: ~20 אותיות בשנייה (ברגיל), עם סמן מהבהב בקצה. שאלה ארוכה — מאיצים,
+     כך שההקלדה לא עוברת 4 שניות. */
+  let left=Infinity,typing=false,elT=0;
   if(state==='rec'&&typeOn()){
-    const words=L.lines.reduce((n,ln)=>n+ln.split(' ').length,0);
-    const total=Math.min(5,Math.max(1.6,words*0.32))*typeSpeed();
-    const el=(performance.now()-t0)/1000-0.35;
-    left=el<0?0:Math.min(words,Math.floor(el/(total/words))+1);
+    const chars=L.lines.reduce((n,ln)=>n+[...ln].length,0);
+    const per=Math.min(0.05*typeSpeed(),4/chars);
+    elT=(performance.now()-t0)/1000-0.35;
+    left=elT<0?0:Math.min(chars,Math.floor(elT/per)+1);
+    typing=left<chars;
   }
+  let curLine=0,curText='';
   L.lines.forEach((ln,i)=>{
     if(left<=0)return;
-    const ws=ln.split(' '),shown=ws.slice(0,left);left-=ws.length;
-    ctx.fillText('‏'+shown.join(' ')+'‏',x+w-pad,y+pad+i*lh);
+    const cs=[...ln],shown=cs.slice(0,left).join('');left-=cs.length;
+    ctx.fillText('‏'+shown+'‏',x+w-pad,y+pad+i*lh);
+    curLine=i;curText=shown;
   });
+  if(typing&&(elT<0||Math.floor(elT*2.5)%2===0)){
+    const cx=x+w-pad-(curText?ctx.measureText(curText).width:0)-L.size*0.12;
+    ctx.fillStyle='#2347d6';ctx.fillRect(cx-L.size*0.07,y+pad+curLine*lh+L.size*0.05,L.size*0.07,L.size*1.05);
+  }
 }
 function draw(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
