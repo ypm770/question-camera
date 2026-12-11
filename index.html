@@ -133,6 +133,19 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
 <script>
 {
 let QUESTIONS = /*__QUESTIONS__*/[];
+/* עדכון אוטומטי: האייפון שומר עותק ישן של הדף. בכל פתיחה בודקים מול version.json באתר,
+   ואם יש גרסה חדשה — טוענים אותה פעם אחת (בלי לולאה). */
+const APP_VERSION='20261211-170142';
+(async()=>{
+  if(location.protocol==='file:'||APP_VERSION.startsWith('__'))return;
+  try{
+    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const v=(await r.json()).v;if(!v||v===APP_VERSION)return;
+    if(sessionStorage.getItem('qrec-reloaded')===v)return;
+    sessionStorage.setItem('qrec-reloaded',v);
+    location.replace(location.pathname+'?v='+encodeURIComponent(v)+location.hash);
+  }catch(e){}
+})();
 let UPDATED='';
 const $=id=>document.getElementById(id);
 /* גרסת הטלפון: הדף הציבורי ריק משאלות. השאלות יושבות ליד הדף בקובץ מוצפן (questions.enc.json),
