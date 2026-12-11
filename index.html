@@ -37,8 +37,8 @@ main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;pa
 #timer.on{display:block}#timer.near{background:#c98a00}#timer.long{background:var(--red)}
 /* הספירה לאחור — גם היא שכבה מעל התצוגה בלבד, לא מצוירת על הסרטון */
 #cdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);font:800 min(38vw,160px)/1 Heebo,Arial,sans-serif;color:#fff;pointer-events:none}
-/* קווי עזר לצילום — שכבה מעל התצוגה בלבד, לא בסרטון. האזורים שטיקטוק ואינסטגרם מכסים (גם בממשק
-   בעברית, שבו עמודת הכפתורים עוברת לשמאל — לכן שני הצדדים), ואליפסה למיקום הפנים. */
+/* קווי עזר לצילום — שכבה מעל התצוגה בלבד, לא בסרטון. האזורים שטיקטוק ואינסטגרם מכסים בממשק בעברית
+   (הכרעת יעקב, 2026-12-11: הקהל בישראל — עמודת הכפתורים בצד **שמאל** של הצופה), ואליפסה למיקום הפנים. */
 #guides{position:absolute;inset:0;pointer-events:none}
 .gz{position:absolute;left:0;right:0;background:rgba(229,56,59,.13);border:1.5px dashed rgba(255,255,255,.45)}
 .gz span{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:rgba(255,255,255,.75)}
@@ -86,7 +86,6 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
       <div id="guides" hidden aria-hidden="true">
         <div class="gz" style="top:0;height:14%"></div>
         <div class="gz" style="bottom:0;height:35%"><span>כאן הכיתוב והכפתורים של הרשת</span></div>
-        <div class="gz" style="top:43.75%;height:21.25%;right:0;width:11%"></div>
         <div class="gz" style="top:43.75%;height:21.25%;left:0;width:11%"></div>
         <div class="gface"></div>
       </div>
@@ -149,7 +148,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
 let QUESTIONS = /*__QUESTIONS__*/[];
 /* עדכון אוטומטי: האייפון שומר עותק ישן של הדף. בכל פתיחה בודקים מול version.json באתר,
    ואם יש גרסה חדשה — טוענים אותה פעם אחת (בלי לולאה). */
-const APP_VERSION='20261211-175254';
+const APP_VERSION='20261211-175950';
 (async()=>{
   if(location.protocol==='file:'||APP_VERSION.startsWith('__'))return;
   try{
