@@ -135,7 +135,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
 let QUESTIONS = /*__QUESTIONS__*/[];
 /* עדכון אוטומטי: האייפון שומר עותק ישן של הדף. בכל פתיחה בודקים מול version.json באתר,
    ואם יש גרסה חדשה — טוענים אותה פעם אחת (בלי לולאה). */
-const APP_VERSION='20261211-170442';
+const APP_VERSION='20261211-172312';
 (async()=>{
   if(location.protocol==='file:'||APP_VERSION.startsWith('__'))return;
   try{
@@ -237,14 +237,34 @@ function layout(text){
   return lay={key:text,size,lines};
 }
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+/* מקור השאלה ← הכיתוב בבלון. נאמן למקור: "צופה שאל" רק לשאלה שבאמת הגיעה מתגובה של צופה. */
+function sourceLabel(q){
+  if(!q)return'';
+  if(q.type==='מהקהל')return'צופה שאל:';
+  if(q.type==='שאלות משנה')return'הורים שואלים:';
+  return'שאלה ששואלים אותי:';
+}
+/* בלון הודעה: פינה ימנית-עליונה חדה (ממנה "מדבר" האדם), שאר הפינות מעוגלות */
+function bubble(x,y,w,h,r,rs){ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-rs,y);ctx.arcTo(x+w,y,x+w,y+rs,rs);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function drawPerson(cx,cy,R){
+  ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.fillStyle='#B5D4F4';ctx.fill();
+  ctx.lineWidth=7;ctx.strokeStyle='#2347d6';ctx.stroke();
+  ctx.save();ctx.beginPath();ctx.arc(cx,cy,R-4,0,Math.PI*2);ctx.clip();ctx.fillStyle='#0C447C';
+  ctx.beginPath();ctx.arc(cx,cy-R*0.18,R*0.3,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(cx,cy+R*0.62,R*0.56,R*0.42,0,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function drawCard(){
   const text=($('qtext').value||'').trim();if(!text)return;
-  const L=layout(text),lh=L.size*1.32,pad=56,x=60,y=230,w=W-120,h=pad*2+L.lines.length*lh-(lh-L.size)*.5;
+  const label=sourceLabel(state==='rec'&&recQ?QUESTIONS.find(q=>q.id===recQ.id):cur());
+  const L=layout(text),lh=L.size*1.32,pad=56,x=60,y=240,w=W-120,lab=label?62:0;
+  const h=pad*2+lab+L.lines.length*lh-(lh-L.size)*.5;
   ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=40;ctx.shadowOffsetY=12;
-  rr(x,y,w,h,38);ctx.fillStyle='rgba(255,255,255,.97)';ctx.fill();ctx.restore();
-  rr(x,y,w,h,38);ctx.lineWidth=7;ctx.strokeStyle='#2347d6';ctx.stroke();
-  ctx.beginPath();ctx.arc(x+w-8,y+8,44,0,Math.PI*2);ctx.fillStyle='#2347d6';ctx.fill();
-  ctx.font='800 58px Heebo, Arial, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillText('?',x+w-8,y+12);
+  bubble(x,y,w,h,38,8);ctx.fillStyle='rgba(255,255,255,.97)';ctx.fill();ctx.restore();
+  bubble(x,y,w,h,38,8);ctx.lineWidth=7;ctx.strokeStyle='#2347d6';ctx.stroke();
+  drawPerson(x+w-10,y+4,52);
+  if(label){ctx.font='700 42px Heebo, Arial, sans-serif';ctx.fillStyle='#185FA5';ctx.textAlign='right';ctx.textBaseline='top';ctx.direction='rtl';
+    ctx.fillText('‏'+label+'‏',x+w-pad-56,y+pad-14)}
+  ctx.save();ctx.translate(0,lab);
   ctx.font=`800 ${L.size}px Heebo, Arial, sans-serif`;ctx.fillStyle='#0b1f5c';ctx.textAlign='right';ctx.textBaseline='top';ctx.direction='rtl';
   /* הוק: לפני ההקלטה השאלה מוצגת במלואה. מרגע שההקלטה מתחילה היא נכתבת מילה אחרי מילה.
      הכרטיס עצמו בגודל הסופי מההתחלה, כדי ששום דבר לא יקפוץ. */
@@ -269,6 +289,7 @@ function drawCard(){
     const cx=x+w-pad-(curText?ctx.measureText(curText).width:0)-L.size*0.12;
     ctx.fillStyle='#2347d6';ctx.fillRect(cx-L.size*0.07,y+pad+curLine*lh+L.size*0.05,L.size*0.07,L.size*1.05);
   }
+  ctx.restore();
 }
 function draw(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
