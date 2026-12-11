@@ -42,7 +42,7 @@ main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;pa
 #guides{position:absolute;inset:0;pointer-events:none}
 .gz{position:absolute;left:0;right:0;background:rgba(229,56,59,.13);border:1.5px dashed rgba(255,255,255,.45)}
 .gz span{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:rgba(255,255,255,.75)}
-.gface{position:absolute;left:30%;width:40%;top:34%;height:28%;border:2px dashed rgba(47,179,122,.9);border-radius:50%}
+.gface{position:absolute;left:30%;width:40%;top:33%;height:29%;border:2px dashed rgba(47,179,122,.9);border-radius:50%}
 #tbar{position:absolute;left:0;right:0;bottom:0;height:7px;background:rgba(255,255,255,.18);display:none}
 #tbar.on{display:block}#tbar i{display:block;height:100%;width:0;background:var(--ok)}
 #tbar.near i{background:#f0b400}#tbar.long i{background:var(--red)}
@@ -149,7 +149,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
 let QUESTIONS = /*__QUESTIONS__*/[];
 /* עדכון אוטומטי: האייפון שומר עותק ישן של הדף. בכל פתיחה בודקים מול version.json באתר,
    ואם יש גרסה חדשה — טוענים אותה פעם אחת (בלי לולאה). */
-const APP_VERSION='20261211-172929';
+const APP_VERSION='20261211-173729';
 (async()=>{
   if(location.protocol==='file:'||APP_VERSION.startsWith('__'))return;
   try{
@@ -282,14 +282,15 @@ function drawCard(){
   const elT=state==='rec'?(performance.now()-t0)/1000-0.35:0;
   let left=Infinity,typing=false;
   if(state==='rec'&&typeOn()){left=elT<0?0:Math.min(chars,Math.floor(elT/per)+1);typing=left<chars}
-  /* כיווץ: שתי שניות אחרי שהשאלה הושלמה, הבלון מתכווץ ברכות (0.7 שנ') ל-68%, מעוגן למעלה באמצע —
-     כדי לפנות את הפנים של יעקב לשאר התשובה. השאלה נשארת גלויה. */
-  let s=1;
-  if(state==='rec'){
-    const start=(typeOn()?chars*per:0.6)+2,k=Math.min(1,Math.max(0,(elT-start)/0.7));
-    s=1-0.32*(k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2);
-  }
-  ctx.save();ctx.translate(W/2,y);ctx.scale(s,s);ctx.translate(-W/2,-y);
+  /* גודל ומיקום (הכרעת יעקב, 2026-12-11): מתחיל קטן יותר (78%) באמצע למעלה, כדי שהפנים ייראו.
+     שתי שניות אחרי שהשאלה הושלמה — מתכווץ ברכות (0.8 שנ') ל-40% וזז לפינה הימנית-העליונה,
+     מתחת לאזור העליון של הרשתות ומעל עמודת הכפתורים (שבעברית בשמאל ובאנגלית בימין, ומתחילה באמצע המסך). */
+  const S0=0.78,S1=0.40,EDGE=34;
+  let k=0;
+  if(state==='rec'){const start=(typeOn()?chars*per:0.6)+2;k=Math.min(1,Math.max(0,(elT-start)/0.8));k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2}
+  const s=S0+(S1-S0)*k;
+  const px0=(W-w*S0)/2,px1=W-EDGE-w*S1-52*S1,posX=px0+(px1-px0)*k;
+  ctx.save();ctx.translate(posX,y+48*s);ctx.scale(s,s);ctx.translate(-x,-y);
   ctx.save();ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=40;ctx.shadowOffsetY=12;
   bubble(x,y,w,h,38,8);ctx.fillStyle='rgba(255,255,255,.97)';ctx.fill();ctx.restore();
   bubble(x,y,w,h,38,8);ctx.lineWidth=7;ctx.strokeStyle='#2347d6';ctx.stroke();
