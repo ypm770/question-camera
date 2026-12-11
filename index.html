@@ -121,6 +121,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
         <label class="sel">מצלמה<select id="camSel"></select></label>
         <label class="sel">מיקרופון<select id="micSel"></select></label>
         <button id="mirBtn" aria-pressed="true">תמונת מראה: פועל</button>
+        <label class="sel">השאלה בתחילת הסרטון<select id="typeSel"><option value="1">נכתבת מילה אחרי מילה — רגיל</option><option value="0.7">נכתבת מילה אחרי מילה — מהר</option><option value="1.4">נכתבת מילה אחרי מילה — לאט</option><option value="off">מופיעה מיד במלואה</option></select></label>
         <label class="sel">אורך יעד לתשובה<select id="tgtSel"><option value="30">30 שניות</option><option value="45">45 שניות</option><option value="60">דקה</option><option value="90">דקה וחצי</option><option value="120">2 דקות</option></select></label>
       </div>
       <p class="small" style="margin:10px 0 0">בזמן הקלטה מופיע שעון מעל כפתור ההקלטה, ופס התקדמות בתחתית: ירוק, צהוב כשמתקרבים ליעד, אדום כשעוברים אותו. <b>השעון לא נכנס לסרטון.</b></p>
@@ -232,7 +233,20 @@ function drawCard(){
   ctx.beginPath();ctx.arc(x+w-8,y+8,44,0,Math.PI*2);ctx.fillStyle='#2347d6';ctx.fill();
   ctx.font='800 58px Heebo, Arial, sans-serif';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='ltr';ctx.fillText('?',x+w-8,y+12);
   ctx.font=`800 ${L.size}px Heebo, Arial, sans-serif`;ctx.fillStyle='#0b1f5c';ctx.textAlign='right';ctx.textBaseline='top';ctx.direction='rtl';
-  L.lines.forEach((ln,i)=>ctx.fillText('‏'+ln+'‏',x+w-pad,y+pad+i*lh));
+  /* הוק: לפני ההקלטה השאלה מוצגת במלואה. מרגע שההקלטה מתחילה היא נכתבת מילה אחרי מילה.
+     הכרטיס עצמו בגודל הסופי מההתחלה, כדי ששום דבר לא יקפוץ. */
+  let left=Infinity;
+  if(state==='rec'&&typeOn()){
+    const words=L.lines.reduce((n,ln)=>n+ln.split(' ').length,0);
+    const total=Math.min(5,Math.max(1.6,words*0.32))*typeSpeed();
+    const el=(performance.now()-t0)/1000-0.35;
+    left=el<0?0:Math.min(words,Math.floor(el/(total/words))+1);
+  }
+  L.lines.forEach((ln,i)=>{
+    if(left<=0)return;
+    const ws=ln.split(' '),shown=ws.slice(0,left);left-=ws.length;
+    ctx.fillText('‏'+shown.join(' ')+'‏',x+w-pad,y+pad+i*lh);
+  });
 }
 function draw(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
@@ -281,6 +295,9 @@ $('camBtn').onclick=()=>startCam();
 $('camSel').onchange=()=>state==='live'&&startCam($('camSel').value,$('micSel').value);
 $('micSel').onchange=()=>state==='live'&&startCam($('camSel').value,$('micSel').value);
 const target=()=>+$('tgtSel').value||60;
+const typeOn=()=>$('typeSel').value!=='off',typeSpeed=()=>+$('typeSel').value||1;
+$('typeSel').value=store.typing||'1';
+$('typeSel').onchange=()=>{store.typing=$('typeSel').value;save()};
 $('tgtSel').value=store.target||'60';
 $('tgtSel').onchange=()=>{store.target=$('tgtSel').value;save()};
 const setMirror=v=>{mirror=v;$('mirBtn').setAttribute('aria-pressed',mirror);$('mirBtn').textContent='תמונת מראה: '+(mirror?'פועל':'כבוי')};
