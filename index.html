@@ -32,6 +32,9 @@ main{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:20px;pa
 .rec.on{border-radius:18px;width:64px;height:64px}
 .nav{width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.7);font-size:24px;padding:0}
 .ov.recording .nav{visibility:hidden}
+/* השהיה באמצע הצילום (2026-12-14): מופיע רק בזמן הקלטה */
+.pz{display:none}.ov.recording .pz{display:inline-block;visibility:visible}.pz.paused{background:#c98a00}
+#timer.paused{background:#c98a00}
 .flip{position:absolute;top:-74px;inset-inline-end:14px;font-size:22px}
 #kalevBtn{background:#5a2fd6;border-color:#5a2fd6}#kalevBtn.sent{background:#2a2350;border-color:#5a2fd6}
 /* שעון ההקלטה — שכבה מעל התצוגה בלבד. הוא לא מצויר על הסרטון ולכן לא נכנס אליו */
@@ -101,6 +104,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
       <div class="ov" id="ovLive" hidden>
         <button class="nav" id="sPrev" aria-label="השאלה הקודמת">→</button>
         <button class="rec" id="recBtn" aria-label="התחל הקלטה"></button>
+        <button class="nav pz" id="pauseBtn" aria-label="השהה הקלטה">❚❚</button>
         <button class="nav" id="sNext" aria-label="השאלה הבאה">←</button>
         <button class="nav flip" id="flipBtn" aria-label="החלף מצלמה קדמית / אחורית">⇄</button>
       </div>
@@ -152,7 +156,7 @@ select{font:15px Heebo,Arial,sans-serif;min-height:40px;background:#0d1220;color
 let QUESTIONS = /*__QUESTIONS__*/[];
 /* עדכון אוטומטי: האייפון שומר עותק ישן של הדף. בכל פתיחה בודקים מול version.json באתר,
    ואם יש גרסה חדשה — טוענים אותה פעם אחת (בלי לולאה). */
-const APP_VERSION='20261214-110500';
+const APP_VERSION='20261214-112000';
 (async()=>{
   if(location.protocol==='file:'||APP_VERSION.startsWith('__'))return;
   try{
@@ -194,7 +198,7 @@ cam.setAttribute('playsinline','');cam.setAttribute('muted','');
 cam.style.cssText='position:fixed;top:0;left:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.append(cam);
 let wake=null;const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&stream)keepAwake()});
-let stream=null,rec=null,chunks=[],state='off',idx=0,mirror=true,blob=null,blobUrl='',t0=0,count=0,filter='הכל';
+let stream=null,rec=null,chunks=[],state='off',idx=0,mirror=true,blob=null,blobUrl='',t0=0,paused=false,pauseAt=0,pausedMs=0,count=0,filter='הכל';
 let facing='user',aRec=null,aChunks=[],aBlob=null,aDone=Promise.resolve(),recQ=null;
 let store={done:{},edits:{}};
 try{Object.assign(store,JSON.parse(localStorage.getItem('qrec-v1')||'{}'))}catch(e){}
@@ -293,7 +297,7 @@ function drawCard(){
   /* הקלדה: אות אחרי אות, ~20 אותיות בשנייה (ברגיל), עם סמן מהבהב. שאלה ארוכה — מאיצים (עד 4 שניות). */
   const chars=L.lines.reduce((n,ln)=>n+[...ln].length,0);
   const per=Math.min(0.05*typeSpeed(),4/chars);
-  const elT=state==='rec'?(performance.now()-t0)/1000-0.35:0;
+  const elT=state==='rec'?recEl()-0.35:0;
   let left=Infinity,typing=false;
   if(state==='rec'&&typeOn()){left=elT<0?0:Math.min(chars,Math.floor(elT/per)+1);typing=left<chars}
   /* גודל ומיקום (הכרעת יעקב, 2026-12-11): מתחיל קטן (62%) באמצע למעלה, כדי שהפנים ייראו.
@@ -336,9 +340,9 @@ function draw(){
   if(state!=='off')drawCard();
   $('guides').hidden=!(guidesOn&&(state==='live'||state==='cd'||state==='rec'));
   if(state==='rec'){
-    const el=(performance.now()-t0)/1000,s=Math.floor(el),tg=target(),fmt=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
+    const el=recEl(),s=Math.floor(el),tg=target(),fmt=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
     const near=el>=tg*.75&&el<tg,long=el>=tg;
-    $('timer').innerHTML=`${fmt(s)}<small>/ ${fmt(tg)}</small>`;
+    $('timer').innerHTML=`${fmt(s)}<small>/ ${fmt(tg)}${paused?' · מושהה':''}</small>`;$('timer').classList.toggle('paused',paused);
     for(const id of ['timer','tbar']){$(id).classList.toggle('near',near);$(id).classList.toggle('long',long)}
     $('tbar').firstChild.style.width=Math.min(100,el/tg*100)+'%';
   }
@@ -400,6 +404,19 @@ $('flipBtn').onclick=async()=>{
 
 /* ---------- הקלטה ---------- */
 const MIMES=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+/* זמן הקלטה נטו — בלי הזמן שבו ההקלטה הייתה מושהית. ההקלדה, הכיווץ של הבועה והשעון נעצרים יחד איתה */
+function recEl(){return((paused?pauseAt:performance.now())-t0-pausedMs)/1000}
+function togglePause(){
+  if(state!=='rec'||!rec||typeof rec.pause!=='function')return;
+  try{
+    if(!paused){rec.pause();if(aRec&&aRec.state==='recording')aRec.pause();paused=true;pauseAt=performance.now();
+      msg('ההקלטה מושהית. לחץ ▶ כדי להמשיך מאותה נקודה, או על הכפתור האדום כדי לסיים.')}
+    else{rec.resume();if(aRec&&aRec.state==='paused')aRec.resume();pausedMs+=performance.now()-pauseAt;paused=false;msg('')}
+  }catch(e){msg('ההשהיה לא נתמכת בדפדפן הזה.')}
+  $('pauseBtn').textContent=paused?'▶':'❚❚';$('pauseBtn').classList.toggle('paused',paused);
+  $('pauseBtn').setAttribute('aria-label',paused?'המשך הקלטה':'השהה הקלטה');
+}
+$('pauseBtn').onclick=togglePause;
 function toggleRec(){if(state==='live')countdown();else if(state==='rec')rec.stop()}
 function countdown(){
   if(!$('qtext').value.trim()){msg('אין שאלה להקלטה.');return}
@@ -425,18 +442,19 @@ function begin(){
   }catch(e){aRec=null}
   recQ={id:cur().id,text:$('qtext').value.trim(),n:idx+1};
   rec.onstop=async()=>{out.getVideoTracks().forEach(t=>t.stop());if(aRec&&aRec.state!=='inactive')aRec.stop();await Promise.race([aDone,new Promise(r=>setTimeout(r,3000))]);finish(rec.mimeType||mime||'video/webm')};
-  rec.start(1000);try{aRec?.start(1000)}catch(e){aRec=null}t0=performance.now();state='rec';
+  rec.start(1000);try{aRec?.start(1000)}catch(e){aRec=null}t0=performance.now();paused=false;pausedMs=0;state='rec';
+  $('pauseBtn').textContent='❚❚';$('pauseBtn').classList.remove('paused');$('pauseBtn').hidden=typeof rec.pause!=='function';
   $('recBtn').disabled=false;$('recBtn').classList.add('on');$('recBtn').setAttribute('aria-label','עצור הקלטה');$('timer').classList.add('on');$('tbar').classList.add('on');
 }
 function finish(type){
   blob=new Blob(chunks,{type});if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=URL.createObjectURL(blob);
-  state='review';renderPrep();$('recBtn').classList.remove('on');$('timer').classList.remove('on','near','long');$('tbar').classList.remove('on','near','long');
-  $('pv').src=blobUrl;$('pv').hidden=false;cv.hidden=true;$('ovLive').hidden=true;$('ovReview').hidden=false;
+  paused=false;$('timer').classList.remove('paused');state='review';renderPrep();$('recBtn').classList.remove('on');$('timer').classList.remove('on','near','long');$('tbar').classList.remove('on','near','long');
+  $('pv').src=blobUrl;$('pv').hidden=false;cv.hidden=true;$('pv').currentTime=0;$('pv').play().catch(()=>{});$('ovLive').hidden=true;$('ovReview').hidden=false;
   const f=new File([blob],fname(),{type});const canSh=!!(navigator.canShare&&navigator.canShare({files:[f]}));
   $('shareBtn').hidden=!canSh;$('shareBtn').className=canSh?'okb':'';$('saveBtn').className=canSh?'':'okb';
   $('saveBtn').textContent=canSh?'שמור לקבצים':'שמור סרטון';
   $('kalevBtn').className='';$('kalevBtn').textContent='אשר לכָּלֵב';
-  msg('בדוק את הסרטון. אם הוא טוב, שמור אותו. "אשר לכָּלֵב" שולח את התשובה למאגר.');
+  msg('זו התצוגה המקדימה: כך ייראה הסרטון. עדיין לא נשמר כלום. טוב? "שמור". לא טוב? "צלם שוב". "אשר לכָּלֵב" שולח את התשובה למאגר.');
 }
 function fname(){const d=new Date(),p=n=>String(n).padStart(2,'0');
   const ext=(blob?.type||'').includes('mp4')?'mp4':'webm';
@@ -475,7 +493,7 @@ $('recBtn').onclick=toggleRec;
 $('sPrev').onclick=()=>step(-1);$('sNext').onclick=()=>step(1);
 new MutationObserver(()=>$('ovLive').classList.toggle('recording',state==='cd'||state==='rec')).observe($('recBtn'),{attributes:true});
 document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
-  if(e.code==='Space'){e.preventDefault();toggleRec()}else if(e.key==='ArrowLeft')step(1);else if(e.key==='ArrowRight')step(-1)});
+  if(e.code==='Space'){e.preventDefault();toggleRec()}else if(e.code==='KeyP'){togglePause()}else if(e.key==='ArrowLeft')step(1);else if(e.key==='ArrowRight')step(-1)});
 window.addEventListener('beforeunload',e=>{if(state==='rec'||state==='review'){e.preventDefault();e.returnValue=''}});
 
 (async()=>{
